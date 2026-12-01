@@ -80,7 +80,11 @@ void _log(LogLevel level, String message,
   }
 
   if (level != LogLevel.debug) {
-    _init().then((_) => _writeToFile(formatted));
+    _init()
+        .then((_) => _writeToFile(formatted))
+        .catchError((Object e) async {
+      developer.log('Failed to write log entry: $e', name: 'PoddrLog');
+    });
   }
 }
 

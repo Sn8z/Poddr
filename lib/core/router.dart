@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:go_router/go_router.dart';
@@ -26,7 +27,7 @@ final _settingsNavKey =
 
 abstract class PoddrRouter {
   static final GoRouter router = GoRouter(
-    debugLogDiagnostics: true,
+    debugLogDiagnostics: !kReleaseMode,
     navigatorKey: _rootNavKey,
     initialLocation: "/podcasts",
     redirect: (context, state) {
