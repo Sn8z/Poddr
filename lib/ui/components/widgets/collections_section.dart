@@ -3,6 +3,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:poddr/core/theme/poddr_theme.dart';
 import 'package:poddr/models/collection.dart';
 import 'package:poddr/services/collections.dart';
+import 'package:poddr/services/opml.dart';
 import 'package:poddr/services/subscriptions.dart';
 import 'package:poddr/ui/components/dialogs/poddr_collection_selection_dialog.dart';
 import 'package:poddr/ui/components/widgets/poddr_dialog.dart';
@@ -18,7 +19,11 @@ class CollectionsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isSubscribed = context.select<SubscriptionProvider, bool>(
-      (p) => p.subscriptions.any((podcast) => podcast.rss == rss),
+      (p) => p.subscriptions.any(
+        (podcast) =>
+            OpmlService.normalizeFeedUrl(podcast.rss ?? '') ==
+            OpmlService.normalizeFeedUrl(rss),
+      ),
     );
 
     if (!isSubscribed) return const SizedBox.shrink();

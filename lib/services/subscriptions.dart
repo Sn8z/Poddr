@@ -8,6 +8,7 @@ import 'package:poddr/data/subscriptions/subscriptions_repository.dart';
 import 'package:poddr/data/sync/sync_repository.dart';
 import 'package:poddr/models/episode.dart';
 import 'package:poddr/models/podcast.dart';
+import 'package:poddr/services/opml.dart';
 
 typedef _FeedResult = ({String rss, List<PodcastEpisode> episodes});
 
@@ -109,13 +110,15 @@ class SubscriptionProvider extends ChangeNotifier {
   }
 
   String? _normalizedRss(String rss) {
-    final normalizedRss = rss.trim();
+    final normalizedRss = _canonicalRss(rss);
     if (normalizedRss.isEmpty) {
       _lastError = 'This feed has no URL.';
       return null;
     }
     return normalizedRss;
   }
+
+  String _canonicalRss(String rss) => OpmlService.normalizeFeedUrl(rss);
 
   Future<bool> addSubscription({
     required String rss,
@@ -289,7 +292,7 @@ class SubscriptionProvider extends ChangeNotifier {
     try {
       info("Removing $rss", name: logName);
 
-      await _subscriptionRepository.removeSubscription(rss);
+      await _subscriptionRepository.removeSubscription(_canonicalRss(rss));
 
       if (!fromSync) {
         try {
@@ -313,34 +316,46 @@ class SubscriptionProvider extends ChangeNotifier {
   }
 
   bool _isSubscribed(String rss) {
-    return _subscriptions.any((sub) => sub.rss == rss || sub.newFeedUrl == rss);
+    final canonicalRss = _canonicalRss(rss);
+    return _subscriptions.any(
+      (sub) =>
+          _canonicalRss(sub.rss ?? '') == canonicalRss ||
+          _canonicalRss(sub.newFeedUrl ?? '') == canonicalRss,
+    );
   }
 
   Future<void> _addFeedEpisodes(String rss) async {
-    _loadedFeeds.add(rss);
+    final canonicalRss = _canonicalRss(rss);
+    _loadedFeeds.add(canonicalRss);
     final result = await _fetchFeed(rss);
     if (result == null) {
-      _loadedFeeds.remove(rss);
-      _failedFeeds.add(rss);
+      _loadedFeeds.remove(canonicalRss);
+      _failedFeeds.add(canonicalRss);
       return;
     }
     if (!_isSubscribed(result.rss) && !_isSubscribed(rss)) return;
     _latestEpisodes.addAll(result.episodes);
-    _loadedFeeds.add(result.rss);
+    _loadedFeeds.add(_canonicalRss(result.rss));
     _sortAndLimit();
     _notify();
   }
 
   void _dropFeedEpisodes(String rss) {
-    _latestEpisodes.removeWhere((ep) => ep.podcastRSS == rss);
-    _loadedFeeds.remove(rss);
-    _failedFeeds.remove(rss);
+    final canonicalRss = _canonicalRss(rss);
+    _latestEpisodes.removeWhere(
+        (ep) => _canonicalRss(ep.podcastRSS ?? '') == canonicalRss);
+    _loadedFeeds.remove(canonicalRss);
+    _failedFeeds.remove(canonicalRss);
     _notify();
   }
 
   Future<void> _updateLatestEpisodes() async {
     final newSubs = _subscriptions;
-    final newRssSet = newSubs.map((p) => p.rss).whereType<String>().toSet();
+    final newRssSet = newSubs
+        .map((p) => p.rss)
+        .whereType<String>()
+        .map(_canonicalRss)
+        .toSet();
 
     if (newRssSet.isEmpty && _loadedFeeds.isNotEmpty) {
       _latestEpisodes = [];
@@ -360,7 +375,8 @@ class SubscriptionProvider extends ChangeNotifier {
 
     try {
       if (removed.isNotEmpty) {
-        _latestEpisodes.removeWhere((ep) => removed.contains(ep.podcastRSS));
+        _latestEpisodes.removeWhere(
+            (ep) => removed.contains(_canonicalRss(ep.podcastRSS ?? '')));
         _loadedFeeds.removeAll(removed);
         _failedFeeds.removeAll(removed);
       }
@@ -384,7 +400,7 @@ class SubscriptionProvider extends ChangeNotifier {
           continue;
         }
         _latestEpisodes.addAll(result.episodes);
-        _loadedFeeds.add(result.rss);
+        _loadedFeeds.add(_canonicalRss(result.rss));
       }
 
       _sortAndLimit();
@@ -401,7 +417,9 @@ class SubscriptionProvider extends ChangeNotifier {
       String effectiveRss = rss;
       final newFeedUrl = fullPodcast.newFeedUrl;
 
-      final known = _subscriptions.where((sub) => sub.rss == rss).firstOrNull;
+      final known = _subscriptions
+          .where((sub) => _canonicalRss(sub.rss ?? '') == _canonicalRss(rss))
+          .firstOrNull;
       if (known == null ||
           known.broken ||
           known.title != fullPodcast.title ||

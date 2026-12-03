@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:poddr/core/theme/poddr_theme.dart';
+import 'package:poddr/services/opml.dart';
 import 'package:poddr/services/subscriptions.dart';
 import 'package:poddr/ui/components/widgets/poddr_error_dialog.dart';
 import 'package:poddr/ui/components/widgets/poddr_icon_button.dart';
@@ -21,7 +22,11 @@ class PoddrAddSubscriptionBtn extends StatelessWidget {
     if (rss == null) return const SizedBox.shrink();
     final subcriptions =
         context.select((SubscriptionProvider p) => p.subscriptions);
-    final isSubscription = subcriptions.any((podcast) => podcast.rss == rss);
+    final isSubscription = subcriptions.any(
+      (podcast) =>
+          OpmlService.normalizeFeedUrl(podcast.rss ?? '') ==
+          OpmlService.normalizeFeedUrl(rss ?? ''),
+    );
 
     return PoddrIconButton(
       icon: HugeIcon(
@@ -39,8 +44,11 @@ class PoddrAddSubscriptionBtn extends StatelessWidget {
         final bool success;
 
         if (isSubscription) {
-          final podcast =
-              subcriptions.firstWhere((podcast) => podcast.rss == rss);
+          final podcast = subcriptions.firstWhere(
+            (podcast) =>
+                OpmlService.normalizeFeedUrl(podcast.rss ?? '') ==
+                OpmlService.normalizeFeedUrl(rss ?? ''),
+          );
           success =
               await subscriptionProvider.removeSubscription(podcast.rss ?? '');
         } else {

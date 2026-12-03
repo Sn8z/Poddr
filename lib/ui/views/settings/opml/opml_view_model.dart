@@ -105,11 +105,13 @@ class OpmlViewModel extends ChangeNotifier {
       _setLoading(false);
     }
 
-    try {
-      await _subscriptionProvider.refresh(force: true);
-    } catch (e, stackTrace) {
-      error('Failed to refresh subscriptions after import',
-          name: logName, error: e, stackTrace: stackTrace);
+    if (success && !_cancelImport) {
+      try {
+        await _subscriptionProvider.refresh(force: true);
+      } catch (e, stackTrace) {
+        error('Failed to refresh subscriptions after import',
+            name: logName, error: e, stackTrace: stackTrace);
+      }
     }
     return success;
   }
